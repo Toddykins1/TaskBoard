@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Now / Soon / Task Bank</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#0b0b12; --panel:#141423; --panel-2:#10101a; --ink:#E8E8F4; --ink-dim:#A8A8C9;
+      --line:#23233a; --accent:#ff2bd6; --accent-dim:#b51698; --row-h:36px; --head-h:40px;
+      --radius:14px; --shadow:0 6px 20px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;background:
+      radial-gradient(1200px 600px at 25% -10%, rgba(255,43,214,.06), transparent 40%),
+      radial-gradient(1000px 500px at 90% 0%, rgba(255,43,214,.04), transparent 35%),
+      var(--bg);color:var(--ink);font-family:'Fredoka',system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;letter-spacing:.2px}
+    .topbar{display:flex;align-items:center;gap:10px;padding:16px 18px 10px;border-bottom:1px solid rgba(255,255,255,.05)}
+    .topbar .label{color:var(--ink-dim);opacity:.9;user-select:none;white-space:nowrap}
+    .task-input{width:18ch;background:transparent;border:none;outline:none;color:var(--accent);caret-color:var(--accent);font:600 16px 'Fredoka',sans-serif;padding:6px 6px 4px;border-bottom:1px dashed transparent;transition:border-color .15s,box-shadow .15s}
+    .task-input::placeholder{color:rgba(255,255,255,.18)}
+    .task-input:focus{border-bottom-color:rgba(255,43,214,.5);box-shadow:0 2px 0 -1px rgba(255,43,214,.35)}
+    .hint{font-size:12px;color:rgba(255,255,255,.35);margin-left:6px}
+    .board{display:grid;grid-template-columns:repeat(3,minmax(260px,1fr));gap:14px;padding:14px 16px 20px}
+    .list-card{background:linear-gradient(180deg,rgba(255,43,214,.04),transparent 22%),linear-gradient(140deg,var(--panel),var(--panel-2));border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:10px 10px 12px;display:flex;flex-direction:column;min-width:0}
+    .list-title{display:flex;align-items:center;gap:8px;font:700 16px 'Fredoka',sans-serif;letter-spacing:.3px;margin:2px 6px 8px;color:#fff}
+    .list-title .dot{width:8px;height:8px;border-radius:999px;background:radial-gradient(circle at 30% 30%,var(--accent),var(--accent-dim));box-shadow:0 0 10px rgba(255,43,214,.6)}
+    .table-wrap{height:calc(var(--head-h) + var(--row-h) * 8);overflow:auto;border-radius:10px;border:1px dashed rgba(255,255,255,.06);position:relative;background:linear-gradient(180deg,rgba(255,255,255,.02),rgba(255,255,255,.01))}
+    .table-wrap::-webkit-scrollbar{height:8px;width:8px}
+    .table-wrap::-webkit-scrollbar-thumb{background:#2a2a46;border-radius:8px}
+    .table-wrap::-webkit-scrollbar-thumb:hover{background:#343463}
+    table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
+    thead th{position:sticky;top:0;text-align:left;font-weight:700;height:var(--head-h);padding:8px 12px;background:rgba(20,20,35,.85);backdrop-filter:blur(2px);border-bottom:1px solid rgba(255,255,255,.08);z-index:2}
+    /* ROW CELLS: remove all interior horizontal lines */
+    tbody td{height:var(--row-h);padding:6px 12px;vertical-align:middle;border-bottom:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+    .task-row{cursor:grab}
+    .task-row:active{cursor:grabbing}
+    /* Chip: dark neutral shell; text color varies per-task */
+    .task-chip{display:inline-block;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:var(--ink);font-weight:700;letter-spacing:.2px;box-shadow:0 0 8px rgba(255,255,255,.06) inset,0 0 0 1px rgba(0,0,0,.08)}
+    .dragging{opacity:.65;filter:saturate(1.1)}
+    /* Placeholders: remove dashed divider and pink aesthetic line */
+    .empty-row td{color:rgba(255,255,255,.16);border-bottom:none;position:relative}
+    .empty-row td::after{content:none}
+    .empty-row:hover td{background:rgba(255,43,214,.03)}
+    tbody.dropzone{outline:1px dashed rgba(255,43,214,.4);outline-offset:-1px}
+    tr.drop-before td{box-shadow:0 -2px 0 rgba(255,43,214,.9) inset}
+    /* Bank columns: remove any gap between columns to avoid undroppable boundary */
+    .bank-columns{display:grid;grid-template-columns:1fr 1fr;gap:0;padding:0 8px 8px}
+    .bank-head th{text-align:center}
+
+    /* Timer visuals */
+    .timer-done{color:#fff;animation:blink 1s steps(2,start) infinite}
+    @keyframes blink{to{opacity:.25}}
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="label">Add task to Task Bank</div>
+    <input id="newTask" class="task-input" type="text" maxlength="120" placeholder="type + Enter" aria-label="Add task to Task Bank" />
+    <div class="hint">Drag between lists anytime.</div>
+  </div>
+  <main class="board" aria-label="Task board">
+    <section class="list-card" data-list="now">
+      <div class="list-title"><span class="dot"></span> Now</div>
+      <div class="table-wrap"><table class="task-table" aria-label="Now tasks"><thead><tr><th style="width:80px">⏱️</th><th>Task</th></tr></thead><tbody id="now-body"></tbody></table></div>
+    </section>
+    <section class="list-card" data-list="soon">
+      <div class="list-title"><span class="dot"></span> Soon</div>
+      <div class="table-wrap"><table class="task-table" aria-label="Soon tasks"><thead><tr><th style="width:84px">Added</th><th>Task</th></tr></thead><tbody id="soon-body"></tbody></table></div>
+    </section>
+    <section class="list-card" data-list="bank">
+      <div class="list-title"><span class="dot"></span> Task Bank</div>
+      <div class="table-wrap">
+        <table class="task-table bank-head" aria-label="Task Bank header"><thead><tr><th colspan="2">All Tasks</th></tr></thead></table>
+        <div class="bank-columns">
+          <table class="task-table" aria-label="Task Bank left"><tbody id="bank-left-body"></tbody></table>
+          <table class="task-table" aria-label="Task Bank right"><tbody id="bank-right-body"></tbody></table>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script>
+    // --- DOM helpers ---
+    const $id=id=>document.getElementById(id);
+    const el=(tag,attrs={},kids=[])=>{const n=document.createElement(tag);for(const k in attrs){if(k==='style')Object.assign(n.style,attrs.style);else if(k==='dataset')Object.assign(n.dataset,attrs.dataset);else n[k]=attrs[k];}kids.forEach(ch=>n.appendChild(ch));return n;};
+    const replaceChildren=(node,children)=>node.replaceChildren(...children);
+
+    // --- Colors ---
+    const TASK_TEXT_COLORS=['#ff0550','#27f1c2','#5938ff','#ffdd00'];
+    const randomTextColor=()=>TASK_TEXT_COLORS[Math.floor(Math.random()*TASK_TEXT_COLORS.length)];
+
+    // --- State ---
+    const state={tasks:{},lists:{now:[],soon:[],bank:[]}};
+    const MIN_VISIBLE_ROWS=8;
+
+    const els={input:$id('newTask'),bodies:{now:$id('now-body'),soon:$id('soon-body'),bankLeft:$id('bank-left-body'),bankRight:$id('bank-right-body')}};
+
+    const uid=()=> 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+    function addTaskToBank(text){
+      const id=uid();
+      state.tasks[id]={text:text.trim(),textColor:randomTextColor()};
+      state.lists.bank.push(id);
+      renderAll();
+    }
+
+    // Build a chip with per-task text color
+    const chipFor=id=>{const t=state.tasks[id],s=el('span',{className:'task-chip'});s.textContent=t.text; s.style.color=t.textColor||'#E8E8F4'; return s;};
+
+    // --- Time formatting for Soon ---
+    const sameDay=(a,b)=>a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();
+    const formatSoonStamp=ms=>{const d=new Date(ms),now=new Date();return sameDay(d,now)?d.toLocaleTimeString([], {hour:'numeric'}):d.toLocaleDateString([], {month:'numeric',day:'numeric'});};
+
+    // --- Rendering ---
+    function renderAll(){renderList('now');renderList('soon');renderBank();}
+
+    function renderList(listId){
+      const body=els.bodies[listId],ids=state.lists[listId];
+      const rows=ids.map((id,index)=>{
+        const tdA=el('td');
+        if(listId==='soon'){
+          const ts=state.tasks[id].addedSoonAt; tdA.textContent= ts? formatSoonStamp(ts) : '—';
+        }
+        if(listId==='now'){
+          const end=state.tasks[id].nowEndAt;
+          if(end){ const rem=end-Date.now(); if(rem<=0){tdA.textContent='00:00:00'; tdA.classList.add('timer-done');} else {tdA.textContent=formatMMSS(rem); tdA.classList.remove('timer-done');} }
+          else tdA.textContent='';
+        }
+        const tr=el('tr',{className:'task-row',draggable:true,dataset:{taskId:id,listId,index}},[tdA,el('td',{},[chipFor(id)])]);
+        attachRowDnD(tr); return tr;
+      });
+      const placeholders=Math.max(MIN_VISIBLE_ROWS-ids.length,0);
+      for(let i=0;i<placeholders;i++){const ph=el('tr',{className:'empty-row',dataset:{listId}},[el('td'),el('td')]);attachDropToRow(ph);rows.push(ph);} 
+      attachDropToTbody(body); replaceChildren(body,rows);
+    }
+
+    function renderBank(){
+      const ids=state.lists.bank,left=[],right=[];ids.forEach((id,i)=>(i%2?right:left).push(id));
+      const paint=(bodyEl,colIds,side)=>{
+        const nodes=colIds.map((id,i)=>{const index=side==='left'?i*2:i*2+1;const tr=el('tr',{className:'task-row',draggable:true,dataset:{taskId:id,listId:'bank',index}},[el('td',{},[chipFor(id)])]);attachRowDnD(tr);return tr;});
+        const placeholders=Math.max(MIN_VISIBLE_ROWS-colIds.length,0);
+        for(let i=0;i<placeholders;i++){const ph=el('tr',{className:'empty-row',dataset:{listId:'bank'}},[el('td')]);attachDropToRow(ph);nodes.push(ph);} 
+        attachDropToTbody(bodyEl); replaceChildren(bodyEl,nodes);
+      };
+      paint(els.bodies.bankLeft,left,'left');
+      paint(els.bodies.bankRight,right,'right');
+    }
+
+    // --- Drag & Drop ---
+    let dragData=null;
+    const getListFromTbodyId=id=>id?(id.startsWith('bank-')?'bank':id.replace('-body','')):null;
+    function bankDropIndexFromRow(tr){const isLeft=tr.closest('tbody').id.includes('left');let realIndex=0;for(const c of tr.parentElement.children){if(c===tr)break;if(c.classList.contains('task-row'))realIndex++;}return isLeft?realIndex*2:realIndex*2+1;}
+    const clearDnDStyles=()=>{document.querySelectorAll('tbody').forEach(tb=>tb.classList.remove('dropzone'));document.querySelectorAll('tr.drop-before').forEach(el=>el.classList.remove('drop-before'));};
+
+    function attachRowDnD(tr){
+      tr.addEventListener('dragstart',e=>{const {taskId,listId,index}=tr.dataset;dragData={taskId,fromList:listId,fromIndex:Number(index)};tr.classList.add('dragging');e.dataTransfer.setData('text/plain',taskId);e.dataTransfer.effectAllowed='move';});
+      tr.addEventListener('dragend',()=>{tr.classList.remove('dragging');clearDnDStyles();dragData=null;});
+      tr.addEventListener('dragover',e=>{if(!dragData)return;e.preventDefault();tr.closest('tbody').classList.add('dropzone');document.querySelectorAll('tr.drop-before').forEach(el=>el.classList.remove('drop-before'));tr.classList.add('drop-before');});
+      tr.addEventListener('dragleave',()=>tr.classList.remove('drop-before'));
+      tr.addEventListener('drop',e=>{e.preventDefault();if(!dragData)return;const tbody=tr.closest('tbody');const toList=getListFromTbodyId(tbody.id);const beforeIndex=(toList==='bank')?bankDropIndexFromRow(tr):Array.from(tr.parentElement.children).indexOf(tr);moveTask(dragData.taskId,dragData.fromList,toList,beforeIndex);dragData=null;});
+    }
+
+    function attachDropToRow(tr){
+      tr.addEventListener('dragover',e=>{if(!dragData)return;e.preventDefault();tr.closest('tbody').classList.add('dropzone');tr.classList.add('drop-before');});
+      tr.addEventListener('dragleave',()=>tr.classList.remove('drop-before'));
+      tr.addEventListener('drop',e=>{e.preventDefault();if(!dragData)return;const toList=getListFromTbodyId(tr.closest('tbody').id);moveTask(dragData.taskId,dragData.fromList,toList,Infinity);dragData=null;});
+    }
+
+    function attachDropToTbody(tbody){
+      if(tbody.dataset.bound==='1')return;tbody.dataset.bound='1';
+      tbody.addEventListener('dragover',e=>{if(!dragData)return;e.preventDefault();tbody.classList.add('dropzone');});
+      tbody.addEventListener('dragleave',()=>tbody.classList.remove('dropzone'));
+      tbody.addEventListener('drop',e=>{e.preventDefault();if(!dragData)return;const toList=getListFromTbodyId(e.currentTarget.id);moveTask(dragData.taskId,dragData.fromList,toList,Infinity);dragData=null;});
+    }
+
+    function moveTask(taskId,fromList,toList,beforeIndex){
+      clearDnDStyles(); if(!taskId||!fromList||!toList) return;
+      const fromArr=state.lists[fromList]; const i=fromArr.indexOf(taskId); if(i>-1) fromArr.splice(i,1);
+      const toArr=state.lists[toList];
+      if(toList==='soon'&&!state.tasks[taskId].addedSoonAt) state.tasks[taskId].addedSoonAt=Date.now();
+      if(toList==='now') { state.tasks[taskId].nowEndAt=Date.now()+30*60*1000; ensureNowInterval(); }
+      const dest=Number.isFinite(beforeIndex)?Math.min(Math.max(0,beforeIndex),toArr.length):toArr.length;
+      if(!toArr.includes(taskId)) toArr.splice(dest,0,taskId);
+      renderAll();
+    }
+
+    // --- Timer logic for NOW ---
+    let nowInterval=null;
+    function ensureNowInterval(){ if(!nowInterval){ nowInterval=setInterval(()=>{ if(dragData) return; if(state.lists.now.length){ renderList('now'); } else { clearInterval(nowInterval); nowInterval=null; } },1000); } }
+    const pad2=n=>String(n).padStart(2,'0');
+    function formatMMSS(ms){ const sec=Math.ceil(ms/1000); const m=Math.floor(sec/60), s=sec%60; return `${pad2(m)}:${pad2(s)}`; }
+
+    // --- Input ---
+    els.input.addEventListener('keydown',e=>{if(e.key==='Enter'){const v=els.input.value.trim();if(v){addTaskToBank(v);els.input.value='';}}});
+
+    // Initial paint
+    renderAll();
+  </script>
+</body>
+</html>
